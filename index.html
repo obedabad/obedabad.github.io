@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ASCII Dino</title>
-<style>html,body{margin:0;height:100%;background:#5f6d66;overflow:hidden}canvas{display:block;margin:0 auto}</style>
+<style>html,body{margin:0;height:100%;background:#23482b;overflow:hidden}canvas{display:block;margin:0 auto}</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -80,7 +80,7 @@ EGGS.forEach((g,gi)=>{g.cx=g.rg*Math.sin(g.a);g.cz=g.rg*Math.cos(g.a);for(let j=
 const ash=[];for(let k=0;k<160;k++)ash.push({x:rnd(),y:rnd(),v:.015+rnd()*.035,d:rnd()});
 
 /* ---------- línea de tiempo ---------- */
-const TL_AUTO={stage:[0.05,1.4],grow:[1.8,6.15],star:[5.27,6.17],wave:[5.95,8.95],gift:9.0,roar:10.55},TL=JSON.parse(JSON.stringify(TL_AUTO));
+const TL_AUTO={stage:[0.05,1.4],grow:[1.8,6.15],star:[5.27,6.17],wave:[5.95,8.95],gift:9.0,roar:10.55,meteor:12.9},TL=JSON.parse(JSON.stringify(TL_AUTO));
 const STG=.28,HC=1.36,WT=4,PITCH=HC/WT,LEAD=.18,RING_IN=.6,GROW_D=TL_AUTO.grow[1]-TL_AUTO.grow[0],GAP=.26;
 const PAL=[330,285,222,190,140,48,12];
 const Fof=tt=>{const g=span(tt,TL.grow[0],TL.grow[1]);return(g<.5?.5*Math.pow(2*g,1.5):1-.5*Math.pow(2*(1-g),1.5))*1.12};
@@ -92,7 +92,7 @@ function entryWord(word,row0,sel,tA){const x0=Math.round(cx-(word.length*12-2)/2
 function restart(){
   t0=performance.now();roarT=-99;sparks=[];WANT.fill(-1e9);GS.trail=[];GS.hold=0;GS.armed=false;GS.idle=t0;CUES.forEach(c=>c.d=0);SQ.g=-1;SQ.w=-1;SQ.was=0;
   if(MODE==='auto'){Object.assign(TL,JSON.parse(JSON.stringify(TL_AUTO)));gate=99}
-  else{TL.grow=[1e9,1e9+GROW_D];TL.star=[1e9,1e9+.9];TL.wave=[1e9,1e9+3];TL.gift=1e9;TL.roar=1e9;gate=0}
+  else{TL.grow=[1e9,1e9+GROW_D];TL.star=[1e9,1e9+.9];TL.wave=[1e9,1e9+3];TL.gift=1e9;TL.roar=1e9;TL.meteor=1e9;gate=0}
 }
 function choose(k){ENTRY=false;audio();if(k===0){MODE='gesture';restart();startCam()}else{MODE='auto';restart()}}
 const GATE_NAME=['PUÑO Y ABRE LA MANO','DIBUJA UN CÍRCULO CON EL ÍNDICE','ABRE LAS DOS MANOS','CIERRA EL PUÑO'];
@@ -102,7 +102,7 @@ function tryGate(now){
   if(gate===0)t0=now;
   else if(gate===1){TL.grow=[t+RING_IN,t+RING_IN+GROW_D];TL.star=[TL.grow[0]+GROW_D*.88,TL.grow[0]+GROW_D*.88+.9]}
   else if(gate===2)TL.wave=[t,t+3];
-  else if(gate===3){TL.gift=t;TL.roar=t+1.6}
+  else if(gate===3){TL.gift=t;TL.roar=t+1.6;TL.meteor=TL.roar+2.35}
   gate++;WANT.fill(-1e9);GS.trail=[];GS.armed=false;GS.idle=now;GS.hold=now+700;GS.openTwo=0;GS.fistAt=-1e9;
 }
 
@@ -134,7 +134,9 @@ const CUES=[
   [()=>TL.wave[0],w=>noise(w,.9,3200,700,1.5,.09)],
   [()=>TL.wave[1],w=>{[0,2,3,5].forEach(i=>pad(w,PENTA(i)/2,.05,.35,3.2));bell(w+.1,PENTA(5),.08,2.4)}],
   ...[0,1,2,3,4].map(i=>[()=>TL.gift+i*GAP+.05,w=>{const f=240*Math.pow(1.16,i);tone(w,.075,f,f*3.2,.2);noise(w,.04,1800,2600,1.5,.06);bell(w+.06,PENTA([-2,0,2,3,5][i]),.11,1,0)}]),
-  [()=>TL.roar,w=>sfxRoar(w)]
+  [()=>TL.roar,w=>sfxRoar(w)],
+  [()=>TL.meteor,w=>{noise(w,1.6,3200,260,1.2,.14);tone(w,1.6,900,70,.06,'sawtooth')}],
+  [()=>TL.meteor+1.7,w=>{tone(w,.9,90,26,.5);noise(w,1.4,700,60,.7,.35);noise(w+.05,.5,2500,300,1,.2);bell(w+.1,PENTA(-8),.2,3)}]
 ].map(c=>({at:c[0],fn:c[1],d:0}));
 const SQ={g:-1,w:-1,was:0};
 function soundTick(t){
@@ -193,6 +195,50 @@ addEventListener('keydown',e=>{
   if(e.key>='1'&&e.key<='4')WANT[+e.key-1]=performance.now();
 });
 
+/* ---------- selva: todo son caracteres ---------- */
+function jungle(tA){
+  const gy=Math.floor(floorRow);
+  for(let k=0;k<9;k++){const bx=Math.floor((k+.5)/9*COLS+(hsh(k,1,3)-.5)*8),w=2+Math.floor(hsh(k,2,3)*3);
+    for(let y=0;y<gy+4;y++)for(let x=0;x<w;x++){const e=x===0||x===w-1;put(bx+x,y,e?'|':pick('#8%8&',hsh(x,y,4)),`hsl(${28+hsh(k,3,3)*14},28%,${(e?9:14)+hsh(x,y,5)*6}%)`,-800)}}
+  for(let x=0;x<COLS;x++){const d=Math.floor(ROWS*(.1+.06*Math.sin(x*.21)+.05*Math.sin(x*.53+2)+.03*Math.sin(tA*.5+x*.3)));
+    for(let y=0;y<=d;y++){const h=hsh(x,y,6);if(y<d-2&&h>.82)continue;put(x,y,y>=d-1?(h<.5?'\\':'/'):pick('&8%@8',h),`hsl(${105+h*30},${55+h*20}%,${8+(y/Math.max(1,d))*16+h*6}%)`,-750)}}
+  for(let k=0;k<14;k++){const bx=hsh(k,7,3)*COLS,len=ROWS*(.18+hsh(k,8,3)*.4);
+    for(let r=0;r<len;r++){const sw=Math.sin(tA*.6+k*1.7+r*.08)*1.6*(r/len);put(bx+sw,r,r%5===4?'o':(Math.sin(tA*.6+k+r*.08)>.3?')':'('),`hsl(${90+hsh(k,r,2)*30},50%,${22+(r%5===4?12:0)}%)`,-700)}}
+  for(let k=0;k<60;k++){const x=(hsh(k,1,9)*COLS+Math.sin(tA*.4+k)*3+COLS)%COLS,y=ROWS*(.25+hsh(k,2,9)*.6)+Math.sin(tA*.5+k*2)*2,tw=.5+.5*Math.sin(tA*2.4+k*5);
+    if(tw<.35)continue;put(x,y,tw>.85?'*':tw>.6?'+':'.',`hsla(${70+hsh(k,3,9)*25},100%,${70+20*tw}%,${.4+.6*tw})`,-600)}
+  for(let x=0;x<COLS;x++)if(hsh(x,Math.floor(tA*.6),8)<.18)put(x,gy-1-Math.floor(hsh(x,3,8)*4),':','rgba(190,220,200,.22)',-590);
+}
+
+/* ---------- plantas del suelo y dinosaurios voladores ---------- */
+const PLANTS=[];for(let k=0;k<30;k++){const df=k<9?rnd()*.1:.12+rnd()*.85;let xf=rnd()*.98+.01;if(df>.12)while(Math.abs(xf-.5)<.2)xf=rnd()*.98+.01;PLANTS.push({xf,df,ty:Math.floor(rnd()*4),h:5+rnd()*7,hue:100+rnd()*40,d:rnd()})}
+PLANTS.sort((a,b)=>a.df-b.df);
+function plant(p,t,tA){
+  const g=ease(span(t,TL.stage[0]+.5+p.d,TL.stage[0]+1.3+p.d));if(g<=0)return;
+  const x=Math.floor(p.xf*COLS),y=Math.floor(floorRow-2+p.df*(ROWS-floorRow)*.95),h=Math.max(2,Math.round(p.h*(ROWS/45)*g*(.7+.6*p.df))),sw=Math.sin(tA*.9+p.xf*9)*1.3,z=p.df<.12?-300:60;
+  const c=`hsl(${p.hue},55%,${28+p.df*18}%)`,c2=`hsl(${p.hue+10},60%,${38+p.df*16}%)`;
+  if(p.ty===0){
+    for(let k=1;k<=h;k++){const o=sw*k/h;put(x+o,y-k,'|',c,z);if(k>=2){const w=Math.max(1,Math.round(Math.sin(k/h*Math.PI)*h*.45));put(x-w+o,y-k,'\\',c2,z);put(x+w+o,y-k,'/',c2,z);if(w>2){put(x-w+1+o,y-k,'-',c,z);put(x+w-1+o,y-k,'-',c,z)}}}
+  }else if(p.ty===1){
+    const tx=x+sw*.3;for(let k=1;k<=h;k++)put(x+sw*.3*k/h,y-k,k%2?'#':'8','hsl(30,35%,22%)',z);
+    for(let a=0;a<7;a++){const an=-Math.PI*.97+a*Math.PI*.94/6,L=h*.9;for(let q=1;q<=L;q++){const px=tx+Math.cos(an)*q*1.5,py=y-h+Math.sin(an)*q*.55+q*q*.03;
+      put(px+sw*.3,py,Math.abs(Math.cos(an))>.75?'-':Math.cos(an)*Math.sin(an)>0?'\\':'/',a%2?c:c2,z)}}
+    put(tx,y-h,'@','hsl(40,60%,45%)',z);
+  }else if(p.ty===2){
+    for(let i=-2;i<=2;i++)for(let k=1;k<=Math.max(2,Math.round(h*.6))-Math.abs(i);k++)put(x+i+sw*.5*k/h*(i<0?-1:1)*.4,y-k,i<0?'\\':i>0?'/':'|',k%2?c:c2,z);
+  }else{
+    for(let k=1;k<=h;k++){const w=Math.round(Math.sin(k/h*Math.PI)*h*.5)+(k<h?0:0);put(x+sw*k/h*.5,y-k,'|',c,z);for(let i=1;i<=w;i++){put(x-i+sw*k/h*.5,y-k,i===w?'(':pick('&8%',(i+k)/9),i===w?c2:c,z);put(x+i+sw*k/h*.5,y-k,i===w?')':pick('&8%',(i+k+3)/9),i===w?c2:c,z)}}
+  }
+}
+const SPR=[['\\    / ','~\\__/o>'],['       ','~~~~=o>'],['       ','~/--\\o>']],MIRC={'/':'\\','\\':'/','>':'<','<':'>'};
+const mir=r=>[...r].reverse().map(ch=>MIRC[ch]||ch).join('');
+function flyers(tA){
+  for(let k=0;k<6;k++){
+    const dir=k%2?1:-1,spd=5+k*1.6,P=COLS+30,x=Math.floor(((hsh(k,1,2)*P+tA*spd*dir)%P+P)%P-15),y=Math.floor(ROWS*(.22+.28*hsh(k,2,2))+Math.sin(tA*.7+k)*2);
+    const sp=SPR[[0,1,2,1][Math.floor(tA*5+k)%4]],c=`hsl(${25+k*18},50%,${62+k*2}%)`;
+    sp.forEach((row,r)=>{const sr=dir>0?row:mir(row);for(let i=0;i<sr.length;i++)if(sr[i]!==' ')put(x+i,y+r,sr[i],c,-200)});
+  }
+}
+
 /* ---------- cuadro ---------- */
 let tz,tb,tt,tj,tk,th,tl,tn;
 function frame(){
@@ -207,33 +253,30 @@ function frame(){
   tz.fill(-1e9);th.fill(-1);
   if(roarT<0&&TL.roar<1e8&&t>=TL.roar)roarT=TL.roar;
   const rage=t-roarT,renv=roarT<0||rage>1.4?0:Math.sin(clamp(rage/1.4)*Math.PI);
-  const jx=renv?Math.round((hsh(Math.floor(tA*40),1,1)-.5)*2*renv*1.2):0;
+  const mia=TL.meteor<1e8?t-TL.meteor-1.7:-1,jx=(renv?Math.round((hsh(Math.floor(tA*40),1,1)-.5)*2*renv*1.2):0)+(mia>0&&mia<1.2?Math.round((hsh(Math.floor(tA*40),3,1)-.5)*2*Math.exp(-mia*3)*2.5):0);
   const rot=t*.5,F=Fof(t),wv=span(t,...TL.wave),phiC=.6+wv*WT*TAU,cxs=cx+jx,glows=[];
   // ceniza que cae
-  for(const s of ash)put(SC+(s.x+Math.sin(tA*.4+s.d*9)*.01)*PC,((s.y+tA*s.v)%1)*ROWS,'+',`rgba(235,240,235,${.2+s.d*s.d*.7})`,-900);
+  jungle(tA);flyers(tA);
   if(ENTRY){entryWord('HANDS',Math.round(ROWS*.36),entrySel===0,tA);entryWord('WATCH',Math.round(ROWS*.36)+12,entrySel===1,tA)}
 
-  // disco de escenario
-  const ts=t-TL.stage[0];
-  if(ts>0){
-    const Rs=PC*.8,Rb=Rs*AR*STG,DROP=.34;
-    if(ts<DROP){const d=ts/DROP,dy=floorRow-(1-d*d)*ROWS*.6;for(let q=0;q<22;q++)for(let w=-1;w<=1;w++){if(w&&q>9)continue;put(cx+w,dy-q,q<2?'@':w?':':q<8?'#':'|',`hsla(50,60%,${97-q*1.6}%,${(1-q/22)*(w?.6:1)})`,40)}}
-    else{
-      const sp=ts-DROP,rf=ease(sp/1),hot=1-ease(sp/.9),pulseR=(t*.38)%1.25;
-      for(let y=Math.max(0,Math.floor(floorRow-Rb*1.4));y<=Math.min(ROWS-1,floorRow+Rb*1.4);y++)for(let x=Math.max(0,Math.floor(cx-Rs*1.4));x<=Math.min(COLS-1,Math.ceil(cx+Rs*1.4));x++){
-        const ex=(x+.5-cx)/Rs,ey=(y+.5-floorRow)/Rb,rho=Math.sqrt(ex*ex+ey*ey),h=hsh(x,y,5);
-        if(rho>1||rho>rf){for(let m=0;m<3;m++){const rr=(sp-m*.2)*1.5;if(rr>0&&rr<1.45&&Math.abs(rho-rr)<.035&&rho>Math.min(1,rf))put(x,y,rr<.8?':':'.',`hsla(50,40%,94%,${(1-rr/1.45)*.9})`,-480)}continue}
-        const ang=Math.atan2(ey,ex),lam=Math.atan2(ex,ey)-rot,front=rf<1?clamp(1-(rf-rho)/.24):0;
-        const mark=rho>.93||(rho>.88&&rho<.91)||(rho>.66&&rho<.86&&Math.abs(Math.cos(lam*6))>.22+(rho-.66)*3)||(rho>.58&&rho<.62)||(rho>.2&&rho<.55&&Math.abs(Math.sin(lam*3))<.06/rho)||(rho>.2&&rho<.25);
-        const lift=Math.max(front,Math.pow(Math.max(0,Math.cos(ang-t*1.15)),14)*.5,Math.exp(-Math.pow((rho-pulseR)*9,2))*.5);
-        if(h>(mark?.94:.72)+hot*.3)continue;
-        put(x,y,front>.4||(hot>.5&&h<hot)?'#':mark?(rho>.58?'#':'='):'-',`hsla(46,${mark?34:16}%,${Math.min(97,(mark?56+14*lift:28+14*lift)+40*hot+14*front)}%,${mark?1:.7+.3*hot})`,-500);
-      }
-      for(let m=0;m<3;m++){const rr=(sp-m*.15)*1.9;if(rr<=.03||rr>1.8)continue;const aR=Math.pow(1-rr/1.8,.7),steps=Math.ceil(TAU*Rs*rr*1.2)+20;
-        for(let q=0;q<steps;q++){const an=q/steps*TAU;for(let w=0;w<3-m;w++)put(cx+Rs*rr*Math.cos(an),floorRow+Rb*rr*Math.sin(an)-w*.9,'#',`hsla(${48-m*4},${50+m*20}%,${96-m*8}%,${aR*(1-w*.25)})`,Math.sin(an)>0?43:-460)}}
-      if(sp<1.1)for(let j=0;j<80;j++){const an=.25+hsh(j,1,7)*(Math.PI-.5),v=26+hsh(j,2,7)*46,life=.55+hsh(j,3,7)*.55,uu=sp/life;if(uu>1)continue;
-        put(cx+Math.cos(an)*v*sp*1.25,floorRow-(Math.sin(an)*v*sp-34*sp*sp)*AR*1.5,uu<.35?'*':uu<.7?'+':'.',`hsla(${j%3?48:hueOf(j/80)},${j%3?60:85}%,${94-uu*10}%,${1-uu*uu})`,44)}
+  // suelo de selva con plantas
+  const ts=t-TL.stage[0],DROP=.34;
+  if(ts>0&&ts<DROP){const d=ts/DROP,dy=floorRow-(1-d*d)*ROWS*.6;for(let q=0;q<22;q++)for(let w=-1;w<=1;w++){if(w&&q>9)continue;put(cx+w,dy-q,q<2?'@':w?':':q<8?'#':'|',`hsla(50,60%,${97-q*1.6}%,${(1-q/22)*(w?.6:1)})`,40)}}
+  if(ts>=DROP){
+    const sp=ts-DROP,rf=ease(sp/1.1),gt=Math.floor(floorRow)-3;
+    if(sp<.5)glows.push([cx,floorRow-2,-1,1.8*(1-sp/.5),10+sp*40]);
+    if(sp<1.1)for(let j=0;j<80;j++){const an=.25+hsh(j,1,7)*(Math.PI-.5),v=26+hsh(j,2,7)*46,life=.55+hsh(j,3,7)*.55,uu=sp/life;if(uu>1)continue;
+      put(cx+Math.cos(an)*v*sp*1.25,floorRow-(Math.sin(an)*v*sp-34*sp*sp)*AR*1.5,uu<.35?'*':uu<.7?'+':'.',`hsla(${j%3?48:hueOf(j/80)},${j%3?60:85}%,${94-uu*10}%,${1-uu*uu})`,44)}
+    for(let x=0;x<COLS;x++){
+      const dxn=Math.abs(x+.5-cx)/(COLS*.55);if(dxn>rf+hsh(x,1,4)*.04)continue;
+      const top=gt+Math.floor(hsh(Math.floor(x/3),2,4)*2),front=rf<1&&dxn>rf-.06;
+      for(let y=top;y<ROWS;y++){
+        const h=hsh(x,y,5);if(h>.8)continue;
+        const dep=(y-top)/Math.max(1,ROWS-top),grass=y-top<2,dap=Math.max(0,Math.sin(x*.35+y*.5+t*.8)*Math.sin(x*.12-y*.3+t*.5));
+        put(x,y,front?'#':grass?pick('"\',;|"',h):h<.25?':':h<.5?',':h<.7?'-':'.',
+          front?'hsl(50,60%,85%)':grass?`hsl(${95+h*40},${55+dap*20}%,${22+dap*14+(1-dep)*6}%)`:`hsl(${28+h*10},35%,${Math.max(10,24-dep*14)+dap*8}%)`,-500)}
     }
+    PLANTS.forEach(pl=>plant(pl,t,tA));
   }
 
   // el dinosaurio
@@ -313,6 +356,28 @@ function frame(){
     for(let k=0;k<4;k++){const a=rage-.1-k*.16;if(a<=0||a>1.1)continue;const r=a*PC*.32;
       for(let q=0;q<Math.ceil(TAU*r*.9);q++){const an=q/Math.ceil(TAU*r*.9)*TAU;put(hx+r*Math.cos(an),hy+r*Math.sin(an)*AR,Math.abs(Math.cos(an))>.6?(Math.cos(an)>0?')':'('):'.',`hsla(46,100%,78%,${1-a/1.1})`,80)}}}
 
+  // meteorito final
+  if(TL.meteor<1e8&&t>TL.meteor){
+    const ma=t-TL.meteor,MD=1.7,ex=cx+PC*.3,ey=floorRow+1,sx=COLS*1.05,sy=-8;
+    if(ma<MD){
+      const q=Math.pow(ma/MD,1.5),hx=sx+(ex-sx)*q,hy=sy+(ey-sy)*q;
+      for(let j=70;j>=1;j--){const qj=q-j*.011;if(qj<0)continue;const px=sx+(ex-sx)*qj,py=sy+(ey-sy)*qj,a=1-j/70;
+        for(let w=0;w<(j<22?2:1);w++)put(px+w*.8,py-w*.5,j<10?'#':j<28?'*':j<50?'+':'.',`hsla(${15+a*35},100%,${55+a*35}%,${a})`,90)}
+      for(let dy=-3;dy<=3;dy++)for(let dx=-6;dx<=6;dx++){const d=Math.hypot(dx/6,dy/3);if(d>=1)continue;put(hx+dx,hy+dy,d<.45?'@':d<.75?'#':'*',`hsl(${42-d*34},100%,${96-d*38}%)`,95)}
+      glows.push([hx,hy,30,1.4,9]);
+    }else{
+      const ia=ma-MD,fl=Math.exp(-ia*4.5),tq2=Math.floor(t*30);
+      if(fl>.08)for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(hsh(x,y,tq2)<fl*.7)put(x,y,'+',`rgba(255,238,200,${fl})`,-450);
+      for(let j=0;j<140;j++){const an=.2+hsh(j,1,11)*(Math.PI-.4),v=20+hsh(j,2,11)*60,life=.7+hsh(j,3,11)*1.1,uu=ia/life;if(uu>1)continue;
+        put(ex+Math.cos(an)*v*ia*1.2,ey-(Math.sin(an)*v*ia-40*ia*ia)*AR*1.5,uu<.3?'*':uu<.65?'+':'.',`hsla(${20+hsh(j,4,11)*30},100%,${85-uu*25}%,${1-uu*uu})`,85)}
+      for(const sd of[-1,1])for(let d=0;d<14;d++){const off=ia*PC*.7-d*1.3;if(off<0)continue;const hgt=Math.round(7*Math.exp(-d*.22)*(1-clamp(ia/3)));
+        for(let k=0;k<hgt;k++)put(ex+sd*off,ey-k,k>hgt*.6?'.':':',`hsla(30,25%,${55-k*3}%,${(1-clamp(ia/3))*.8})`,84)}
+      if(ia<9)for(let k=0;k<26;k++){const uu=(ia*.35+k/26)%1;put(ex+Math.sin(k*3.1)*uu*9+uu*6,ey-uu*ROWS*.5,uu<.5?':':'.',`hsla(260,8%,${40+30*uu}%,${.55*(1-uu)*clamp(ia/.4)})`,83)}
+      for(let i=-7;i<=7;i++){const h2=hsh(i,Math.floor(t*8),12),hh=Math.round((1-Math.abs(i)/8)*(3+h2*3)*clamp(ia/.5));for(let k=0;k<hh;k++)put(ex+i,ey-k,k>hh*.6?'^':'*',`hsl(${12+h2*35+k*6},100%,${52+k*7}%)`,86)}
+      glows.push([ex,ey-2,25,clamp(1.2-ia*.3),12+ia*4]);
+    }
+  }
+
   // halos hechos de caracteres, solo en celdas vacías
   const tq=Math.floor(t*9);
   for(const[gx,gy,hue,a,rad]of glows){if(rad<2.5||a<.12)continue;const ry=rad*AR;
@@ -324,7 +389,7 @@ function frame(){
   if(!ENTRY&&MODE==='gesture'&&gate<=3){const s=GATE_NAME[gate];text(s,Math.round(cx-s.length/2),ROWS-3,`rgba(255,255,255,${.55+.35*Math.sin(tA*3)})`,200)}
 
   // pintar: degradado + capa de caracteres + resplandor de los propios caracteres
-  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1f2a2c');bg.addColorStop(.55,'#2c3b3c');bg.addColorStop(.86,'#43544f');bg.addColorStop(1,'#5f6d66');
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#06140e');bg.addColorStop(.5,'#0f2c1c');bg.addColorStop(.86,'#1a4026');bg.addColorStop(1,'#23482b');
   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.filter='none';ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
   octx.clearRect(0,0,W,H);octx.font=`bold ${Math.round(CH*.95)}px ${FONT}`;octx.textBaseline='middle';octx.textAlign='center';
   for(let k=0;k<n;k++){if(!grid[k])continue;octx.fillStyle=col[k];octx.fillText(grid[k],GX0+(k%COLS)*CW+CW/2,((k/COLS)|0)*CH+CH/2)}
@@ -335,6 +400,39 @@ function frame(){
   pump(nowMs);drawCam();
 }
 layout();restart();requestAnimationFrame(frame);
+</script>
+<style>
+#gd{position:fixed;top:14px;left:14px;z-index:5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;display:none}
+#gd.on{display:block}
+#gdb{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(10,24,16,.65);color:#fff;font-size:20px;font-weight:700;cursor:pointer;padding:0;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#gdb:hover{background:rgba(10,24,16,.85)}
+#gdp{margin-top:10px;width:min(360px,calc(100vw - 28px));max-height:calc(100vh - 90px);overflow:auto;padding:20px 22px;border-radius:16px;border:1px solid rgba(255,255,255,.15);background:rgba(8,20,13,.78);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:rgba(255,255,255,.93);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .3s,transform .3s}
+#gdp.open{opacity:1;transform:none;pointer-events:auto}
+#gdp h3{margin:0 0 12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5);font-weight:600}
+#gdp ol{margin:0 0 16px;padding:0;list-style:none}
+#gdp li{display:flex;gap:12px;padding:10px 8px;border-top:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.4;border-radius:8px}
+#gdp li:first-child{border-top:0}
+#gdp li b{flex:0 0 7.5em;font-weight:600;color:rgba(255,255,255,.62)}
+#gdp li.cur{background:rgba(120,230,140,.18);outline:1px solid rgba(140,255,160,.45)}
+#gdp li.done{opacity:.45}
+#gdp p{margin:0;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.6)}
+</style>
+<div id="gd"><button id="gdb" aria-label="Ayuda: gestos">?</button><div id="gdp"></div></div>
+<script>
+(function(){
+  const steps=[['Sale el escenario','Cierra el puño y luego abre la mano'],['El dino crece','Dibuja un círculo con el dedo índice'],['Se encienden las luces','Abre las dos manos a la vez'],['Huevos, rugido y ¡meteorito!','Cierra el puño']];
+  const gd=document.getElementById('gd'),btn=document.getElementById('gdb'),pan=document.getElementById('gdp');
+  pan.innerHTML='<h3>Gestos con la cámara</h3><ol>'+steps.map(s=>'<li><b>'+s[0]+'</b><span>'+s[1]+'</span></li>').join('')+'</ol><p>Al final, cierra el puño otra vez y el dino ruge de nuevo. Haz un gesto a la vez, con la mano dentro del recuadro de la cámara y bien iluminada.</p><p style="margin-top:8px">Respaldo con teclado: 1 a 4 = cada paso · R = reiniciar · Esc = inicio. En modo WATCH todo pasa solo.</p>';
+  const items=pan.querySelectorAll('li');let fadeT=null,was=false;
+  const open=a=>{pan.classList.add('open');clearTimeout(fadeT);if(a)fadeT=setTimeout(()=>pan.classList.remove('open'),6000)};
+  ['pointerdown','mousedown','click','touchstart'].forEach(ev=>gd.addEventListener(ev,e=>e.stopPropagation()));
+  btn.addEventListener('click',()=>{if(pan.classList.contains('open')){clearTimeout(fadeT);pan.classList.remove('open')}else open(false)});
+  setInterval(()=>{
+    const show=!ENTRY;gd.classList.toggle('on',show);
+    if(show&&!was)open(true);if(!show){clearTimeout(fadeT);pan.classList.remove('open')}was=show;
+    items.forEach((li,i)=>{li.classList.toggle('cur',MODE==='gesture'&&gate===i);li.classList.toggle('done',MODE==='gesture'&&gate>i)});
+  },200);
+})();
 </script>
 </body>
 </html>
