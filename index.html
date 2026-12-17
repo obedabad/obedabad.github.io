@@ -12,7 +12,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 <script>
 /* ASCII DINO: un dinosaurio 3D hecho de ~65.000 puntos-carácter. Todo lo visible es texto sobre una cuadrícula.
-   Gestos: 1 puño->abrir mano · 2 círculo con el índice · 3 dos manos abiertas · 4 puño.  Teclas 1-4 = respaldo, R reinicia, Esc vuelve al inicio. */
+   Gestos: 1 puño->abrir mano · 2 gesto OK (pulgar e índice juntos) · 3 dos manos abiertas · 4 puño.  Teclas 1-4 = respaldo, R reinicia, Esc vuelve al inicio. */
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),off=document.createElement('canvas'),octx=off.getContext('2d'),cam=document.getElementById('cam');
 const FONT='Menlo,Consolas,"DejaVu Sans Mono",monospace',TAU=Math.PI*2;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),span=(t,a,b)=>clamp((t-a)/(b-a)),ease=t=>t<=0?0:t>=1?1:1-Math.pow(1-t,3);
@@ -95,7 +95,7 @@ function restart(){
   else{TL.grow=[1e9,1e9+GROW_D];TL.star=[1e9,1e9+.9];TL.wave=[1e9,1e9+3];TL.gift=1e9;TL.roar=1e9;TL.meteor=1e9;gate=0}
 }
 function choose(k){ENTRY=false;audio();if(k===0){MODE='gesture';restart();startCam()}else{MODE='auto';restart()}}
-const GATE_NAME=['PUÑO Y ABRE LA MANO','DIBUJA UN CÍRCULO CON EL ÍNDICE','ABRE LAS DOS MANOS','CIERRA EL PUÑO'];
+const GATE_NAME=['PUÑO Y ABRE LA MANO','HAZ EL GESTO OK: PULGAR E ÍNDICE JUNTOS','ABRE LAS DOS MANOS','CIERRA EL PUÑO'];
 function gateReady(t){return gate===0||(gate===1&&t>=TL.stage[1]+.1)||(gate===2&&t>=TL.star[0]+.6)||(gate===3&&t>=TL.wave[1]+.2)}
 function tryGate(now){
   if(MODE!=='gesture'||gate>3||now-WANT[gate]>2000)return;const t=(now-t0)/1000;if(!gateReady(t))return;
@@ -159,7 +159,7 @@ if(window.Hands){
   handsModel.onResults(r=>{
     HANDS=(r.multiHandLandmarks||[]).map(lm=>{const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),wr=lm[0];
       const ext=[[8,6],[12,10],[16,14],[20,18]].map(([a,b])=>D(wr,lm[a])>D(wr,lm[b])*1.12);
-      return{lm,n:ext.filter(Boolean).length,idx:ext[0],up:(wr.y-lm[9].y)>.05,tip:{x:1-lm[8].x,y:lm[8].y}}});
+      return{lm,n:ext.filter(Boolean).length,idx:ext[0],up:(wr.y-lm[9].y)>.05,tip:{x:1-lm[8].x,y:lm[8].y},ok:ext[1]&&ext[2]&&ext[3]&&D(lm[4],lm[8])/(D(wr,lm[9])+1e-6)<.4}});
     detect(performance.now());
   });
 }
@@ -171,14 +171,7 @@ function detect(now){
   if(fist&&!GS.prevFist){WANT[3]=now;const t=(now-t0)/1000;if(gate>3&&t-roarT>2.5&&TL.roar<1e8){roarT=t;if(AC&&AC.state==='running')sfxRoar(AC.currentTime+.01)}}
   GS.prevFist=fist;
   const two=HANDS.filter(h=>h.n>=4);GS.openTwo=two.length===2?GS.openTwo+1:0;if(GS.openTwo>=2)WANT[2]=now;
-  const ih=HANDS.find(h=>h.idx&&h.n===1&&h.up),tip=ih&&ih.tip;
-  if(!GS.armed){if(tip&&GS.last&&Math.hypot(tip.x-GS.last.x,tip.y-GS.last.y)>.012)GS.idle=now;if(now-GS.idle>400&&now>=GS.hold)GS.armed=true}
-  GS.last=tip;
-  if(!GS.armed)GS.trail=[];else if(tip){GS.trail.push({x:tip.x,y:tip.y,t:now});GS.at=now}else if(now-(GS.at||0)>500)GS.trail=[];
-  GS.trail=GS.trail.filter(q=>now-q.t<1800);
-  if(GS.trail.length>=8){const mx=GS.trail.reduce((a,q)=>a+q.x,0)/GS.trail.length,my=GS.trail.reduce((a,q)=>a+q.y,0)/GS.trail.length;let sum=0,rad=0;
-    for(let i=0;i<GS.trail.length;i++){const q=GS.trail[i];rad+=Math.hypot(q.x-mx,q.y-my);if(i){const p=GS.trail[i-1];let d=Math.atan2(q.y-my,q.x-mx)-Math.atan2(p.y-my,p.x-mx);if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;sum+=d}}
-    if(Math.abs(sum)>4.6&&rad/GS.trail.length>.04){WANT[1]=now;GS.trail=[]}}
+  const ok=HANDS.some(h=>h.ok);GS.okN=ok?(GS.okN||0)+1:0;if(GS.okN>=3)WANT[1]=now;
 }
 function drawCam(){
   if(!camOn||cam.readyState<2)return;const w=Math.min(190,W*.28),h=w*cam.videoHeight/cam.videoWidth,x=W-w-14,y=14;
@@ -420,7 +413,7 @@ layout();restart();requestAnimationFrame(frame);
 <div id="gd"><button id="gdb" aria-label="Ayuda: gestos">?</button><div id="gdp"></div></div>
 <script>
 (function(){
-  const steps=[['Sale el escenario','Cierra el puño y luego abre la mano'],['El dino crece','Dibuja un círculo con el dedo índice'],['Se encienden las luces','Abre las dos manos a la vez'],['Huevos, rugido y ¡meteorito!','Cierra el puño']];
+  const steps=[['Sale el escenario','Cierra el puño y luego abre la mano'],['El dino crece','Gesto OK: junta pulgar e índice y estira los otros tres dedos'],['Se encienden las luces','Abre las dos manos a la vez'],['Huevos, rugido y ¡meteorito!','Cierra el puño']];
   const gd=document.getElementById('gd'),btn=document.getElementById('gdb'),pan=document.getElementById('gdp');
   pan.innerHTML='<h3>Gestos con la cámara</h3><ol>'+steps.map(s=>'<li><b>'+s[0]+'</b><span>'+s[1]+'</span></li>').join('')+'</ol><p>Al final, cierra el puño otra vez y el dino ruge de nuevo. Haz un gesto a la vez, con la mano dentro del recuadro de la cámara y bien iluminada.</p><p style="margin-top:8px">Respaldo con teclado: 1 a 4 = cada paso · R = reiniciar · Esc = inicio. En modo WATCH todo pasa solo.</p>';
   const items=pan.querySelectorAll('li');let fadeT=null,was=false;
